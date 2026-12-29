@@ -8,40 +8,54 @@
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#e6e9f2;--face:#fff;--fg:#06112e;--rim:#8a94ad;--needle:#e8470a;--blue:#1438c8;--red:#d7141e}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000;--face:#0b1022;--fg:#fff;--rim:#66729a;--needle:#ff6a1f;--blue:#4d7bff;--red:#ff3b45}}
+:root{color-scheme:dark;--face:#111114;--blue:#b85300;--fg:#ffd9ad}
 *{box-sizing:border-box;margin:0}
-body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--fg);font:600 18px 'Saira Condensed','Arial Narrow',sans-serif;display:flex;flex-direction:column;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+body{height:100dvh;overflow:hidden;background:radial-gradient(#26262b,#050506 75%);color:var(--fg);font:600 18px 'Saira Condensed','Arial Narrow',sans-serif;display:flex;flex-direction:column;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 .dial{flex:none;width:100%;height:31%}
-.face{fill:var(--face);stroke:var(--rim);stroke-width:6}
-.dial line{stroke:var(--fg);stroke-width:1}
+.lit{filter:drop-shadow(0 0 2px #ff7a00)}
+.dial line{stroke:#ff9b2f;stroke-width:1}
 .dial line.big{stroke-width:3}
-.zone{fill:none;stroke:var(--red);stroke-width:9}
-.dial text{fill:var(--fg);text-anchor:middle;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
-.dial text.val{font-size:22px}
-.needle{fill:var(--needle);transform:rotate(135deg);transition:transform .25s linear}
-.hub{fill:var(--rim)}
+.zone{fill:none;stroke:#d31212;stroke-width:9}
+.dial text{fill:#ffb35c;text-anchor:middle;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.dial text.val{font-size:20px}
+.shadow{filter:drop-shadow(3px 5px 3px #000)}
+.needle{transform:rotate(135deg);transition:transform .25s ease-out}
+.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95)}
 #mid{flex:1;min-width:0;min-height:0;position:relative}
-#map{position:absolute;inset:0;border-radius:10px;background:var(--face)}
+#map{position:absolute;inset:0;border-radius:14px;background:var(--face);border:3px solid #6d7077;box-shadow:inset 0 0 14px #000}
 #bar{position:absolute;z-index:1000;top:6px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;pointer-events:none}
 #bar>*{pointer-events:auto}
 button{font:inherit;padding:10px 20px;border:0;border-radius:6px;background:var(--blue);color:#fff}
-p{background:var(--face);padding:2px 10px;border-radius:6px}
+p{background:#111114;padding:2px 10px;border-radius:6px}
 p:empty,[hidden]{display:none}
-@media(orientation:landscape){body{flex-direction:row}.dial{width:30%;height:100%}}
+body{display:block;background:#000}
+#cluster{position:relative;height:100%;display:flex;flex-direction:column;gap:4px;padding:10px 10px 18px;border:3px solid #3b3c43;border-radius:46px 46px 24px 24px;background:repeating-radial-gradient(circle at 30% 40%,#ffffff0a 0 1px,#0000 1px 3px),linear-gradient(#34353c,#16171b 45%,#090a0c);box-shadow:inset 0 3px 2px #ffffff35,inset 0 -6px 16px #000}
+#cluster::before,#cluster::after{content:"";position:absolute;bottom:5px;left:14px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ddd,#2a2a2e)}
+#cluster::after{left:auto;right:14px}
+.pod{flex:none;height:31%;min-height:0;display:flex;flex-direction:column;align-items:center}
+.pod.spd{height:35%}
+.dial{flex:1 1 0;height:0;min-height:0;width:100%}
+#trip{flex:none;font:800 20px/1 'Saira Condensed',monospace;font-variant-numeric:tabular-nums;letter-spacing:2px;color:#ff9b2f;text-shadow:0 0 4px #ff7a00;background:#160800;border:2px solid #6d7077;border-radius:6px;padding:5px 14px;box-shadow:inset 0 2px 6px #000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+#mid{border:0 solid;border-width:4px 0;border-image:linear-gradient(90deg,#222,#d9dbe0,#222) 1}
+#map{inset:0 8px 32px}
+#msg{position:absolute;left:4px;right:4px;bottom:2px;text-align:center;font-size:15px;background:none}
+.pod.tacho{position:relative;padding-bottom:34px}
+#go{position:absolute;left:0;bottom:0;width:70px;height:70px;padding:0;border:6px solid transparent;border-radius:50%;font:800 11px/1.15 'Saira Condensed','Arial Narrow',sans-serif;text-align:center;color:#fff;background:radial-gradient(circle at 35% 28%,#55565e,#17181c 55%,#050506) padding-box,linear-gradient(135deg,#fff,#77797f 30%,#222 55%,#ddd 75%,#444) border-box;box-shadow:0 5px 8px #000,inset 0 2px 3px #ffffff40;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#go:active{transform:translateY(2px);box-shadow:0 2px 3px #000,inset 0 4px 8px #000}
+#go::before{content:"";display:block;width:20px;height:3px;margin:0 auto 4px;border-radius:2px;background:#666}
+#go.on::before{background:#ff8a1f;box-shadow:0 0 6px 2px #ff7a00}
+@media(orientation:landscape){#cluster{flex-direction:row}.pod,.pod.spd{width:30%;height:100%}#mid{border-width:0 4px;border-image:linear-gradient(#222,#d9dbe0,#222) 1}#map{inset:0 10px 46px}}
 </style>
 </head>
 <body>
-<svg class="dial" id="spd" viewBox="-100 -100 200 200" role="img" aria-label="Speedometer"></svg>
+<div id="cluster">
+<div class="pod spd"><svg class="dial" id="spd" viewBox="-100 -100 200 200" role="img" aria-label="Speedometer"></svg><button id="trip" title="Hold to reset">TRIP 0.0 mi</button></div>
 <div id="mid">
   <div id="map"></div>
-  <div id="bar">
-    <button id="go">Start dash</button>
-    <button id="cal" hidden>Calibrate at idle</button>
-    <p id="msg" role="status">Mount the phone before you ride.</p>
-  </div>
+  <p id="msg" role="status">Mount the phone before you ride.</p>
 </div>
-<svg class="dial" id="tach" viewBox="-100 -100 200 200" role="img" aria-label="Tachometer"></svg>
+<div class="pod tacho"><svg class="dial" id="tach" viewBox="-100 -100 200 200" role="img" aria-label="Tachometer"></svg><button id="go">START<br>DASH</button></div>
+</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
@@ -50,15 +64,28 @@ try{scale=+localStorage.getItem('scale')||1}catch(e){}
 
 function dial(id,max,step,unit,red){
   const P=(v,r)=>{const a=(135+270*v/max)*Math.PI/180;return[r*Math.cos(a),r*Math.sin(a)]};
-  let h='<circle class="face" r="96"/>';
-  if(red)h+=`<path class="zone" d="M${P(red,85)}A85 85 0 0 1 ${P(max,85)}"/>`;
+  const u=n=>`url(#${id}${n})`;
+  const G=(type,n,attr,stops)=>`<${type}Gradient id="${id}${n}" ${attr}>${stops.map(([o,c,a=1])=>`<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</${type}Gradient>`;
+  let h='<defs>'
+    +G('linear','c','x2="1" y2="1"',[[0,'#fff'],[.25,'#8d9096'],[.5,'#222428'],[.75,'#c9ccd1'],[1,'#3c3f44']])
+    +G('radial','f','',[[0,'#222226'],[.7,'#101013'],[1,'#000']])
+    +G('radial','h','cx=".35" cy=".3"',[[0,'#8a8a90'],[.35,'#232327'],[1,'#000']])
+    +G('linear','g','x2="0" y2="1"',[[0,'#fff',.35],[1,'#fff',0]])
+    +'</defs>'
+    +`<circle r="99" fill="${u('c')}"/><circle r="93" fill="${u('c')}" transform="rotate(180)"/><circle r="88" fill="#000"/><circle r="86" fill="${u('f')}"/>`;
+  if(red)h+=`<path class="zone" d="M${P(red,77)}A77 77 0 0 1 ${P(max,77)}"/>`;
+  h+='<g class="lit">';
   const n=max/step*5;
   for(let i=0;i<=n;i++){
-    const v=i*max/n,big=i%5==0,[a,b]=P(v,90),[c,d]=P(v,big?77:83);
+    const v=i*max/n,big=i%5==0,[a,b]=P(v,82),[c,d]=P(v,big?70:76);
     h+=`<line class="${big?'big':''}" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`;
-    if(big){const[x,y]=P(v,63);h+=`<text x="${x}" y="${y+5}">${Math.round(v)}</text>`}
+    if(big){const[x,y]=P(v,57);h+=`<text x="${x}" y="${y+5}">${Math.round(v)}</text>`}
   }
-  h+=`<text y="-25">${unit}</text><text class="val" y="68">--</text><path class="needle" d="M-15-3.5L78-1V1L-15 3.5Z"/><circle class="hub" r="7"/>`;
+  h+=`<text y="-27">${unit}</text></g>`
+    +'<rect x="-28" y="50" width="56" height="24" rx="4" fill="#160800" stroke="#4a4a52"/><text class="val" y="69">--</text>'
+    +'<g class="shadow"><g class="needle"><path fill="#ff5436" d="M0-3.5L80-.7V0H0Z"/><path fill="#b51400" d="M0 0H80V.7L0 3.5Z"/><path fill="#1b1b20" d="M-22-5L0-3.5V3.5L-22 5Z"/></g></g>'
+    +`<circle r="15" fill="${u('c')}"/><circle r="13" fill="${u('h')}"/>`
+    +`<path fill="${u('g')}" d="M-80-24C-68-100 68-100 80-24C40-46-40-46-80-24Z"/><path d="M-50 67Q0 92 50 67" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="3"/>`;
   const svg=$(id);svg.innerHTML=h;
   const needle=svg.querySelector('.needle'),out=svg.querySelector('.val');
   return(v,text)=>{needle.style.transform=`rotate(${135+270*Math.min(v||0,max)/max}deg)`;out.textContent=text};
@@ -69,6 +96,18 @@ if(window.L){
   map=L.map('map',{dragging:false,touchZoom:'center',doubleClickZoom:'center',scrollWheelZoom:'center'}).setView([39,-98],3);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 }
+
+let trip=0,anchor,hold;
+try{trip=+localStorage.getItem('trip')||0}catch(e){}
+function showTrip(){
+  $('trip').textContent='TRIP '+(trip/1609.344).toFixed(1)+' mi';
+  try{localStorage.setItem('trip',trip)}catch(e){}
+}
+showTrip();
+$('trip').onpointerdown=()=>hold=setTimeout(()=>{trip=0;showTrip()},1000);
+$('trip').onpointerup=$('trip').onpointerleave=$('trip').onpointercancel=()=>clearTimeout(hold);
+$('trip').oncontextmenu=e=>e.preventDefault();
+const metres=(a,b)=>Math.hypot((b.longitude-a.longitude)*111320*Math.cos(b.latitude*Math.PI/180),(b.latitude-a.latitude)*110540);
 
 const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(ctx&&!document.hidden){awake();ctx.resume()}});
@@ -83,6 +122,10 @@ function gps(){
       if(dt>0)v=Math.hypot(dx,dy)/dt;
     }
     last=p;fix=Date.now();
+    if(c.accuracy<30){
+      if(!anchor)anchor=c;
+      else{const d=metres(anchor,c);if(d>8){if(v==null||v>0.7){trip+=d;showTrip()}anchor=c}}
+    }
     const mph=v==null?null:v<0.7?0:v*2.23694;
     speed(mph,mph==null?'--':Math.round(mph));
     if(map){
@@ -133,18 +176,20 @@ function tick(){
   if(Date.now()-heard>800)hist=[];
   raw=hist.length?[...hist].sort((a,b)=>a-b)[hist.length>>1]:0;
   const rpm=raw*scale;
-  revs(rpm/1000,rpm?Math.round(rpm/50)*50+' rpm':'--');
+  revs(rpm/1000,rpm?Math.round(rpm/50)*50:'--');
 }
 
-$('cal').onclick=()=>{
+const calibrate=()=>{
   if(!raw)return say('Can’t hear the engine. Move the phone closer.');
   scale=[0.5,1,2].reduce((a,b)=>Math.abs(raw*b-1500)<Math.abs(raw*a-1500)?b:a);
   try{localStorage.setItem('scale',scale)}catch(e){}
   say('Calibrated.');
 };
 
+let on=false;
 $('go').onclick=async()=>{
-  $('go').hidden=true;say('');
+  if(on)return calibrate();
+  on=true;say('');$('go').classList.add('on');
   gps();awake();
   try{
     ctx=new(window.AudioContext||window.webkitAudioContext)();
@@ -154,7 +199,7 @@ $('go').onclick=async()=>{
     ctx.createMediaStreamSource(stream).connect(an);
     buf=new Float32Array(an.fftSize);
     setInterval(tick,100);
-    $('cal').hidden=false;
+    $('go').innerHTML='CALIBRATE<br>IDLE';
   }catch(e){say('No mic. Allow it in your browser, then reload.')}
 };
 </script>
