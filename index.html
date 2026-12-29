@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Raptor 350 dash</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e6e9f2;--face:#fff;--fg:#06112e;--rim:#8a94ad;--needle:#e8470a;--blue:#1438c8;--red:#d7141e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000;--face:#0b1022;--fg:#fff;--rim:#66729a;--needle:#ff6a1f;--blue:#4d7bff;--red:#ff3b45}}
+*{box-sizing:border-box;margin:0}
+body{height:100dvh;overflow:hidden;background:var(--bg);color:var(--fg);font:600 18px 'Saira Condensed','Arial Narrow',sans-serif;display:flex;flex-direction:column;gap:6px;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+.dial{flex:none;width:100%;height:31%}
+.face{fill:var(--face);stroke:var(--rim);stroke-width:6}
+.dial line{stroke:var(--fg);stroke-width:1}
+.dial line.big{stroke-width:3}
+.zone{fill:none;stroke:var(--red);stroke-width:9}
+.dial text{fill:var(--fg);text-anchor:middle;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
+.dial text.val{font-size:22px}
+.needle{fill:var(--needle);transform:rotate(135deg);transition:transform .25s linear}
+.hub{fill:var(--rim)}
+#mid{flex:1;min-width:0;min-height:0;position:relative}
+#map{position:absolute;inset:0;border-radius:10px;background:var(--face)}
+#bar{position:absolute;z-index:1000;top:6px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;pointer-events:none}
+#bar>*{pointer-events:auto}
+button{font:inherit;padding:10px 20px;border:0;border-radius:6px;background:var(--blue);color:#fff}
+p{background:var(--face);padding:2px 10px;border-radius:6px}
+p:empty,[hidden]{display:none}
+@media(orientation:landscape){body{flex-direction:row}.dial{width:30%;height:100%}}
+</style>
+</head>
+<body>
+<svg class="dial" id="spd" viewBox="-100 -100 200 200" role="img" aria-label="Speedometer"></svg>
+<div id="mid">
+  <div id="map"></div>
+  <div id="bar">
+    <button id="go">Start dash</button>
+    <button id="cal" hidden>Calibrate at idle</button>
+    <p id="msg" role="status">Mount the phone before you ride.</p>
+  </div>
+</div>
+<svg class="dial" id="tach" viewBox="-100 -100 200 200" role="img" aria-label="Tachometer"></svg>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+let ctx,an,buf,scale=1,raw=0,hist=[],heard=0,last,fix=0,map,dot;
+try{scale=+localStorage.getItem('scale')||1}catch(e){}
+
+function dial(id,max,step,unit,red){
+  const P=(v,r)=>{const a=(135+270*v/max)*Math.PI/180;return[r*Math.cos(a),r*Math.sin(a)]};
+  let h='<circle class="face" r="96"/>';
+  if(red)h+=`<path class="zone" d="M${P(red,85)}A85 85 0 0 1 ${P(max,85)}"/>`;
+  const n=max/step*5;
+  for(let i=0;i<=n;i++){
+    const v=i*max/n,big=i%5==0,[a,b]=P(v,90),[c,d]=P(v,big?77:83);
+    h+=`<line class="${big?'big':''}" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`;
+    if(big){const[x,y]=P(v,63);h+=`<text x="${x}" y="${y+5}">${Math.round(v)}</text>`}
+  }
+  h+=`<text y="-25">${unit}</text><text class="val" y="68">--</text><path class="needle" d="M-15-3.5L78-1V1L-15 3.5Z"/><circle class="hub" r="7"/>`;
+  const svg=$(id);svg.innerHTML=h;
+  const needle=svg.querySelector('.needle'),out=svg.querySelector('.val');
+  return(v,text)=>{needle.style.transform=`rotate(${135+270*Math.min(v||0,max)/max}deg)`;out.textContent=text};
+}
+const speed=dial('spd',80,10,'mph'), revs=dial('tach',10,1,'rpm x1000',8.5);
+
+if(window.L){
+  map=L.map('map',{dragging:false,touchZoom:'center',doubleClickZoom:'center',scrollWheelZoom:'center'}).setView([39,-98],3);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+}
+
+const awake=()=>navigator.wakeLock?.request('screen').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(ctx&&!document.hidden){awake();ctx.resume()}});
+
+function gps(){
+  navigator.geolocation.watchPosition(p=>{
+    const c=p.coords;let v=c.speed;
+    if(v==null&&last&&c.accuracy<20){
+      const o=last.coords,dt=(p.timestamp-last.timestamp)/1000;
+      const dx=(c.longitude-o.longitude)*111320*Math.cos(c.latitude*Math.PI/180);
+      const dy=(c.latitude-o.latitude)*110540;
+      if(dt>0)v=Math.hypot(dx,dy)/dt;
+    }
+    last=p;fix=Date.now();
+    const mph=v==null?null:v<0.7?0:v*2.23694;
+    speed(mph,mph==null?'--':Math.round(mph));
+    if(map){
+      const here=[c.latitude,c.longitude];
+      if(!dot){dot=L.circleMarker(here,{radius:8,color:'#fff',weight:3,fillColor:'#1438c8',fillOpacity:1}).addTo(map);map.setView(here,17)}
+      dot.setLatLng(here);map.panTo(here,{animate:false});
+    }
+  },()=>say('No GPS. Allow location, then reload.'),{enableHighAccuracy:true,maximumAge:0});
+  setInterval(()=>{if(Date.now()-fix>4000)speed(0,'--')},1000);
+}
+
+// Single-cylinder four-stroke: one bang every 2 revs, so rpm = bangs per second x 120
+function detect(){
+  an.getFloatTimeDomainData(buf);
+  const sr=ctx.sampleRate,step=Math.round(sr/2000),fs=sr/step;
+  const n=Math.min(1200,Math.floor(buf.length/step)),a=1/(1+2*Math.PI*100/sr);
+  const env=new Float32Array(n);
+  let i=buf.length-n*step,prev=buf[i],y=0,power=0,mean=0;
+  for(let k=0;k<n;k++){
+    let s=0;
+    for(let j=0;j<step;j++,i++){
+      y=a*(y+buf[i]-prev);prev=buf[i];
+      s+=Math.abs(y);power+=buf[i]*buf[i];
+    }
+    env[k]=s/step;mean+=env[k]/n;
+  }
+  if(Math.sqrt(power/(n*step))<0.01)return 0;
+  for(let k=0;k<n;k++)env[k]-=mean;
+
+  const lo=Math.floor(fs*120/10000),hi=Math.ceil(fs*120/900),r=[];
+  for(let L=lo-1;L<=hi+1;L++){
+    let x=0,m=0;
+    for(let k=0;k+L<n;k++){x+=env[k]*env[k+L];m+=env[k]**2+env[k+L]**2}
+    r[L]=m?2*x/m:0;
+  }
+  const peaks=[];
+  for(let L=lo;L<=hi;L++)if(r[L]>r[L-1]&&r[L]>=r[L+1])peaks.push(L);
+  const best=Math.max(0,...peaks.map(L=>r[L]));
+  if(best<0.3)return 0;
+  const L=peaks.find(p=>r[p]>=0.85*best);
+  const d=0.5*(r[L-1]-r[L+1])/(r[L-1]-2*r[L]+r[L+1]);
+  return fs/(L+d)*120;
+}
+
+function tick(){
+  const v=detect();
+  if(v){hist.push(v);if(hist.length>5)hist.shift();heard=Date.now()}
+  if(Date.now()-heard>800)hist=[];
+  raw=hist.length?[...hist].sort((a,b)=>a-b)[hist.length>>1]:0;
+  const rpm=raw*scale;
+  revs(rpm/1000,rpm?Math.round(rpm/50)*50+' rpm':'--');
+}
+
+$('cal').onclick=()=>{
+  if(!raw)return say('Can’t hear the engine. Move the phone closer.');
+  scale=[0.5,1,2].reduce((a,b)=>Math.abs(raw*b-1500)<Math.abs(raw*a-1500)?b:a);
+  try{localStorage.setItem('scale',scale)}catch(e){}
+  say('Calibrated.');
+};
+
+$('go').onclick=async()=>{
+  $('go').hidden=true;say('');
+  gps();awake();
+  try{
+    ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    await ctx.resume();
+    an=ctx.createAnalyser();an.fftSize=32768;
+    ctx.createMediaStreamSource(stream).connect(an);
+    buf=new Float32Array(an.fftSize);
+    setInterval(tick,100);
+    $('cal').hidden=false;
+  }catch(e){say('No mic. Allow it in your browser, then reload.')}
+};
+</script>
+</body>
+</html>
