@@ -56,7 +56,6 @@ body{display:block;background:#000}
 </div>
 <div class="pod tacho"><svg class="dial" id="tach" viewBox="-100 -100 200 200" role="img" aria-label="Tachometer"></svg><button id="go">START<br>DASH</button></div>
 </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
 let ctx,an,buf,scale=1,raw=0,hist=[],heard=0,last,fix=0,map,dot;
@@ -92,10 +91,16 @@ function dial(id,max,step,unit,red){
 }
 const speed=dial('spd',80,10,'mph'), revs=dial('tach',10,1,'rpm x1000',8.5);
 
-if(window.L){
+const bad='Map can’t load here. Open your web link with signal.';
+// Loaded from here because some HTML previewers skip outside script tags
+const lib=document.createElement('script');
+lib.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+lib.onerror=()=>say(bad);
+lib.onload=()=>{
   map=L.map('map',{dragging:false,touchZoom:'center',doubleClickZoom:'center',scrollWheelZoom:'center'}).setView([39,-98],3);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
-}
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).on('tileerror',()=>say(bad)).on('tileload',()=>{if($('msg').textContent===bad)say('')}).addTo(map);
+};
+document.head.appendChild(lib);
 
 let trip=0,anchor,hold;
 try{trip=+localStorage.getItem('trip')||0}catch(e){}
